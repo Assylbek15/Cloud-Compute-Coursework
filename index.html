@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Flashcards</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-bottom: 32px;
+    }
+
+    .progress {
+      font-size: 0.9rem;
+      color: #64748b;
+      margin-bottom: 20px;
+    }
+
+    /* Card flip container */
+    .scene {
+      width: 640px;
+      max-width: 100%;
+      height: 340px;
+      perspective: 1200px;
+      cursor: pointer;
+    }
+
+    .card {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .card.flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 36px;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      text-align: center;
+    }
+
+    .card-front {
+      background: linear-gradient(135deg, #1e3a5f 0%, #1e293b 100%);
+      border: 1px solid #334155;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+
+    .card-back {
+      background: linear-gradient(135deg, #1a3a2f 0%, #1e293b 100%);
+      border: 1px solid #334155;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+      transform: rotateY(180deg);
+    }
+
+    .card-label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #475569;
+      margin-bottom: 16px;
+    }
+
+    .card-front .card-label { color: #3b82f6; }
+    .card-back .card-label  { color: #22c55e; }
+
+    .card-text {
+      font-size: 1.15rem;
+      line-height: 1.65;
+      color: #e2e8f0;
+    }
+
+    .hint {
+      font-size: 0.75rem;
+      color: #475569;
+      margin-top: 20px;
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      gap: 14px;
+      margin-top: 32px;
+      align-items: center;
+    }
+
+    button {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #e2e8f0;
+      font-size: 0.95rem;
+      padding: 10px 28px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.1s;
+    }
+
+    button:hover { background: #273548; border-color: #475569; }
+    button:active { transform: scale(0.97); }
+    button:disabled { opacity: 0.3; cursor: not-allowed; transform: none; }
+
+    .btn-flip {
+      background: #1d4ed8;
+      border-color: #2563eb;
+    }
+    .btn-flip:hover { background: #2563eb; border-color: #3b82f6; }
+
+    /* Result buttons */
+    .result-controls {
+      display: flex;
+      gap: 14px;
+      margin-top: 16px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+    .result-controls.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .btn-knew {
+      background: #166534;
+      border-color: #16a34a;
+      color: #bbf7d0;
+    }
+    .btn-knew:hover { background: #15803d; border-color: #22c55e; }
+
+    .btn-missed {
+      background: #7f1d1d;
+      border-color: #b91c1c;
+      color: #fecaca;
+    }
+    .btn-missed:hover { background: #991b1b; border-color: #ef4444; }
+
+    /* Stats bar */
+    .stats {
+      display: flex;
+      gap: 24px;
+      margin-top: 28px;
+      font-size: 0.82rem;
+      color: #64748b;
+    }
+    .stat-knew { color: #22c55e; }
+    .stat-missed { color: #ef4444; }
+
+    /* Empty state */
+    .empty {
+      text-align: center;
+      color: #475569;
+      font-size: 1rem;
+      line-height: 1.8;
+    }
+
+    /* Deck selector */
+    .deck-selector {
+      margin-bottom: 24px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .deck-btn {
+      font-size: 0.8rem;
+      padding: 6px 16px;
+      border-radius: 8px;
+    }
+
+    .deck-btn.active {
+      background: #1d4ed8;
+      border-color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Flashcards</h1>
+
+<div class="deck-selector" id="deckSelector"></div>
+
+<div class="progress" id="progress"></div>
+
+<div id="appContent"></div>
+
+<script>
+// ─── DATA ────────────────────────────────────────────────────────────────────
+const decks = {
+  "Chapter 11": [
+    { q: "What is Interface Design?", a: "Focuses on how information is provided to and captured from users — defining the manner in which humans and computers exchange information." },
+    { q: "What is a Dialogue (in HCI)?", a: "Analogous to a conversation between two people — the sequence of interaction between a user and a system." },
+    { q: "What is the process for designing interfaces and dialogues?", a: "A user-focused activity using a prototyping methodology: collect information, construct a prototype, assess usability, and make refinements. Must answer who, what, when, where, and how." },
+    { q: "What does the design specification for an interface include?", a: "• Narrative overview\n• Sample design\n• Testing and usability assessment\n• Dialogue sequence (the ways a user can move from one display to another)" },
+    { q: "What is an Interface?", a: "A method by which users interact with an information system. All interfaces must have an interaction style and use hardware device(s) to support that interaction." },
+    { q: "What are the five methods of interacting with a system?", a: "1. Command language\n2. Menu\n3. Form\n4. Object-based\n5. Natural language" },
+    { q: "What is Command Language Interaction?", a: "A method where users enter explicit statements (commands) into a system to invoke operations. Example: typing commands in a Linux terminal." },
+    { q: "What is Menu Interaction?", a: "A method where a list of system options is provided and a specific command is invoked by the user selecting a menu option." },
+    { q: "What is a Pop-up Menu?", a: "A menu-positioning method that places the menu near the current cursor position." },
+    { q: "What is a Drop-down Menu?", a: "A menu-positioning method that places the access point near the top of the display. When accessed, the menu opens by dropping down onto the display." },
+    { q: "What are the guidelines for menu design?", a: "• Wording — meaningful titles, clear command verbs, mixed upper/lower case\n• Organization — consistent organizing principle\n• Length — all choices fit within screen length\n• Selection — consistent, clear, easy selection methods\n• Highlighting — only for selected or unavailable options" },
+    { q: "What is Form Interaction?", a: "A highly intuitive method where data fields are formatted similarly to paper-based forms, allowing users to fill in the blanks when working with a system." },
+    { q: "What is Object-Based Interaction?", a: "A method where symbols (icons) represent commands or functions. Icons use little screen space and are easily understood by users." },
+    { q: "What is Natural Language Interaction?", a: "A method where inputs and outputs use conventional spoken language (e.g., English). Based on AI research; current implementations are tedious and less viable than other methods." },
+    { q: "What are the usability problems with hardware devices?", a: "• Visual blocking — device blocks the display\n• User fatigue — fatigue over long use\n• Movement scaling — device movement vs. screen movement\n• Durability — maintenance needs\n• Adequate feedback — feedback per operation\n• Speed — cursor movement speed\n• Pointing accuracy — ability to precisely direct cursor" },
+    { q: "What are the common areas of a form interface?", a: "• Header information\n• Sequence and time-related information\n• Instruction or formatting information\n• Body or data details\n• Totals or data summary\n• Authorization or signatures\n• Comments" },
+    { q: "What are the guidelines for structuring data entry fields?", a: "• Never require data already online or computable\n• Provide default values when appropriate\n• Make clear the type of data units expected\n• Use character replacement when appropriate\n• Always place a caption adjacent to each field\n• Provide formatting examples\n• Automatically justify data entries\n• Provide context-sensitive help" },
+    { q: "What are the common sources of data entry errors in a field?", a: "• Appending — adding extra characters\n• Truncating — losing characters\n• Transcripting — entering invalid data\n• Transposing — reversing the sequence of characters" },
+    { q: "What is the Class/Composition validation test?", a: "Tests to ensure data are of the proper type (e.g., all numeric, all alphabetic, or all alphanumeric)." },
+    { q: "What is the Combinations validation test?", a: "Tests whether the value combinations of two or more data fields are appropriate or make sense." },
+    { q: "What is the Expected Values validation test?", a: "Tests to see if data match what is expected (e.g., matching existing customer names or payment amounts)." },
+    { q: "What is the Missing Data validation test?", a: "Tests for the existence of data in all required fields of a record." },
+    { q: "What is the Pictures/Templates validation test?", a: "Tests to ensure data conforms to a standard format (e.g., hyphens in the correct places for a student ID)." },
+    { q: "What is the Range validation test?", a: "Tests to ensure data are within a proper range of values (e.g., GPA between 0 and 4.0)." },
+    { q: "What is the Reasonableness validation test?", a: "Tests to ensure data are reasonable for a given situation (e.g., pay rate for a specific type of employee)." },
+    { q: "What is the Self-Checking Digits validation test?", a: "An extra digit is added to a numeric field whose value is derived using a standard formula, used to verify the field's integrity." },
+    { q: "What are the Size and Values validation tests?", a: "Size: tests for too few or too many characters (e.g., SSN must be exactly 9 digits).\nValues: tests that values come from a set of standard values (e.g., two-letter state codes)." },
+    { q: "What are the three types of system feedback?", a: "1. Status information — keeps user informed of what's happening (especially during waits)\n2. Prompting cues — tells user when and how to provide input\n3. Error or warning messages — informs user something is wrong with data entry or system operation" },
+    { q: "What are the guidelines for designing system help?", a: "• Simplicity — keep help messages short and to the point\n• Organize — information should be easily absorbed\n• Show — explicitly show users how to perform an operation" },
+    { q: "What is Dialogue Diagramming?", a: "A formal method for designing and representing human-computer dialogues using box and line diagrams. Depicts sequence, conditional branching, and repetition of dialogues." },
+    { q: "What are the three sections of a dialogue diagramming box?", a: "• Top — unique display reference number\n• Middle — name or description of the display\n• Bottom — reference numbers of displays that can be accessed from the current display" },
+    { q: "What are the guidelines for designing human-computer dialogues?", a: "Consistency, Shortcuts and Sequence, Feedback, Closure, Error Handling, Reversal, Control, and Ease." },
+    { q: "What are Cookie Crumbs in web design?", a: "A technique of placing 'tabs' on a Web page that show a user where they are on a site and where they have been. Allows navigation to previously visited points and prevents users from feeling lost." },
+  ],
+  "Chapter 10": [
+    { q: "What is a Form?", a: "A business document that contains some predefined data and may include areas where additional data are to be filled in. An instance of a form is typically based on one database record." },
+    { q: "What is a Report?", a: "A business document that contains only predefined data. It is a passive document used solely for reading or viewing data, and typically contains data from many unrelated records or transactions." },
+    { q: "What are the five common types of reports?", a: "1. Scheduled — produced at predefined time intervals\n2. Key-indicator — summarizes critical information on a regular basis\n3. Exception — highlights data outside normal operating ranges\n4. Drill-down — provides details behind summary reports\n5. Ad-hoc — responds to unplanned, non-routine information needs" },
+    { q: "What is a Wireframe?", a: "A simple design to show the placement of information elements on a screen and the space needed for each element." },
+    { q: "What is the process of designing forms and reports?", a: "It is a user-focused activity that follows a prototyping approach. First, requirements are collected (who, what, when, where, how many), then an initial prototype is built, users review it, and changes are made until the design is accepted." },
+    { q: "What questions guide requirements determination for forms and reports?", a: "• Who will use the form or report?\n• What is its purpose?\n• When is it needed or used?\n• Where does it need to be delivered and used?\n• How many people need to use or view it?" },
+    { q: "What are the three sections of Design Specifications?", a: "1. Narrative overview — characterizes users, tasks, system, and environmental factors\n2. Sample design — image of the form or report\n3. Testing and usability assessment — measures consistency, sufficiency, accuracy, etc." },
+    { q: "What are the general guidelines for formatting forms and reports?", a: "• Meaningful titles — clear, specific, with version info and current date\n• Meaningful information — include only necessary data\n• Balanced layout — adequate spacing, margins, and clear labels\n• Easy navigation — show how to move forward/backward and current location" },
+    { q: "What is the purpose of highlighting information in forms and reports?", a: "• Notify users of errors\n• Provide warnings about possible problems\n• Draw attention to keywords, commands, high-priority messages, and unusual data values" },
+    { q: "What are common highlighting methods?", a: "Blinking, audible tones, color differences, intensity differences, size differences, font differences, reverse video, boxing, underlining, all capital letters, offsetting position of non-standard information." },
+    { q: "What are the benefits of using color in forms and reports?", a: "• Soothes or strikes the eye\n• Accents an uninteresting display\n• Facilitates subtle discriminations in complex displays\n• Emphasizes logical organization\n• Draws attention to warnings\n• Evokes emotional reactions" },
+    { q: "What are the problems with using color in forms and reports?", a: "• Color pairings may wash out or cause issues for some users\n• Resolution may degrade on different displays\n• Color fidelity may degrade on different displays\n• Printing or converting to other media may not translate well" },
+    { q: "What are the guidelines for displaying text?", a: "• Case: mixed upper and lower case with conventional punctuation\n• Spacing: double spacing or blank lines between paragraphs\n• Justification: left justify text, ragged right margins\n• Hyphenation: don't hyphenate words between lines\n• Abbreviations: only when widely understood and significantly shorter" },
+    { q: "What are the guidelines for labels in tables and lists?", a: "• All columns and rows should have meaningful labels\n• Labels should be separated from other information using highlighting\n• Redisplay labels when data extends beyond a single screen or page" },
+    { q: "What are the guidelines for formatting columns, rows, and text in tables?", a: "• Sort in a meaningful order\n• Blank line every five rows in long columns\n• Similar information in multiple columns should be sorted vertically\n• At least two spaces between columns\n• White space for notes on printed reports\n• Single typeface except for emphasis; avoid overly fancy fonts" },
+    { q: "What are the guidelines for formatting numeric, textual, and alphanumeric data?", a: "• Numeric: right-justify and align by decimal point\n• Textual: left-justify, 30–40 characters per line\n• Alphanumeric: break long sequences into groups of 3–4 characters" },
+    { q: "When should you use a table vs. a graph?", a: "Use tables for reading individual data values.\nUse graphs for: quick summaries, displaying trends over time, comparing variables, forecasting, and reporting large quantities of information." },
+    { q: "What is Usability?", a: "An overall evaluation of how a system performs in supporting a particular user for a particular task." },
+    { q: "What are the three characteristics of usability?", a: "1. Speed — can the user complete a task efficiently?\n2. Accuracy — does the output provide what is expected?\n3. Satisfaction — does the user like using the output?" },
+    { q: "What are the usability success factors?", a: "• Consistency — terminology, formatting, titles, navigation, response time\n• Organization — good alignment for efficient navigation and entry\n• Ease — self-explanatory outputs and labels\n• Format — appropriate display of data and symbols\n• Flexibility — maximize user options for data input" },
+    { q: "What four characteristics influence usability?", a: "• User — experience, skills, motivation, education, personality\n• Task — time pressure, cost of errors, work duration\n• System — platform\n• Environment — social and physical issues" },
+    { q: "What are the five measures of usability?", a: "1. Learnability — how hard is it to perform the task for the first time?\n2. Efficiency — how quickly can a user perform the task once learned?\n3. Error rate — how frequent are errors, and how easy is recovery?\n4. Memorability — how easy is it to remember the steps?\n5. Satisfaction and aesthetics — does the user enjoy the experience?" },
+    { q: "What is Lightweight Graphics?", a: "The use of small, simple images to allow a Web page to be displayed more quickly, providing quick feedback and keeping users engaged." },
+    { q: "What are the guidelines for forms and data integrity rules on the web?", a: "• Forms should be clearly labeled with adequate room for input\n• Fields requiring specific information must provide a clear example\n• Forms must designate which fields are optional, required, or have a range of values" },
+    { q: "What is Stylesheet-Based HTML?", a: "A web design approach that separates content from the way it is formatted and presented. It makes ongoing maintenance easier and facilitates site-wide consistency." },
+  ],
+  "Chapter 9": [
+    { q: "What are the two steps in file and database design?", a: "1. Develop a logical database model (e.g., relational model)\n2. Prescribe technical specifications for physical storage (physical database design)" },
+    { q: "What are the four key steps in logical database modeling and design?", a: "1. Develop a logical data model for each user interface using normalization\n2. Combine normalized requirements into one consolidated model (view integration)\n3. Translate the E-R model into normalized relations\n4. Compare and merge the results into one final logical database model" },
+    { q: "What are the key physical database design decisions?", a: "• Choosing a storage format for each attribute\n• Grouping attributes into physical records\n• Arranging related records in secondary memory for fast access\n• Selecting media and structures for efficient data access" },
+    { q: "What is the Relational Database Model?", a: "A model where data is represented as a set of related tables (relations)." },
+    { q: "What is a Relation?", a: "A named, two-dimensional table of data. Each relation consists of a set of named columns and an arbitrary number of unnamed rows." },
+    { q: "What are the properties of a Relation?", a: "• Entries in cells are simple\n• Entries in columns are from the same set of values\n• Each row is unique\n• Columns can be interchanged without changing meaning\n• Rows may be interchanged or stored in any sequence" },
+    { q: "What is a Well-Structured Relation?", a: "A relation that contains a minimum amount of redundancy and allows users to insert, modify, and delete rows without errors or inconsistencies." },
+    { q: "What is a Primary Key?", a: "An attribute whose value is unique across all occurrences of a relation. All relations have a primary key, and it may consist of one or more attributes." },
+    { q: "What is Normalization?", a: "The process of converting complex data structures into simple, stable data structures. The result is that every non-primary key attribute depends upon the whole primary key." },
+    { q: "What is First Normal Form (1NF)?", a: "A relation with unique rows and no multivalued attributes. All relations are in 1NF." },
+    { q: "What is Second Normal Form (2NF)?", a: "A relation is in 2NF if every non-primary key attribute is fully functionally dependent on the entire primary key (no partial dependencies). Applies when the primary key is composite." },
+    { q: "What is Third Normal Form (3NF)?", a: "A relation is in 3NF if it is in 2NF and there are no transitive dependencies — non-primary key attributes do not depend on each other." },
+    { q: "What is a Functional Dependency?", a: "Attribute B is functionally dependent on attribute A if every valid value of A uniquely determines the value of B. Written as A → B." },
+    { q: "What is a Foreign Key?", a: "An attribute that appears as a non-primary key in one relation but as a primary key in another relation." },
+    { q: "What is Referential Integrity?", a: "An integrity constraint specifying that the value (or existence) of an attribute in one relation depends on the value (or existence) of the same attribute in another relation." },
+    { q: "What are the steps to transform an E-R diagram into relations?", a: "1. Represent entities\n2. Represent relationships\n3. Normalize the relations\n4. Merge the relations" },
+    { q: "How is a regular entity represented as a relation?", a: "Each entity becomes a relation. The entity's identifier becomes the primary key. The primary key must uniquely identify every row and be non-redundant." },
+    { q: "How is a Binary 1:N relationship represented?", a: "Add the primary key of the entity on the one side as a foreign key in the relation on the many side." },
+    { q: "How is a Binary 1:1 relationship represented?", a: "Any of the following: add the primary key of A as a foreign key of B, add the primary key of B as a foreign key of A, or both." },
+    { q: "How is a Binary M:N relationship represented?", a: "Create a new relation and include the primary keys of both relations as the composite primary key of the new relation." },
+    { q: "How is a Unary 1:N relationship represented?", a: "Model as one relation with the same primary key as the entity type. Add a recursive foreign key — a foreign key that references the primary key of the same relation." },
+    { q: "What is a Recursive Foreign Key?", a: "A foreign key in a relation that references the primary key values of that same relation." },
+    { q: "How is a Unary M:N relationship represented?", a: "Model as one relation, then create a separate relation for the M:N relationship. The new relation has a composite primary key made of two attributes that both reference the same primary key." },
+    { q: "What is the purpose of Merging Relations?", a: "To remove redundant relations. It is the last step in logical database design, done before physical file and database design." },
+    { q: "What are Synonyms in view integration?", a: "Two different names used for the same attribute across different views. Resolved by agreeing on a single, standard name." },
+    { q: "What are Homonyms in view integration?", a: "A single attribute name used for two or more different attributes. Resolved by creating a new, distinct name for each." },
+    { q: "What is the Class/Subclass problem in view integration?", a: "Hidden supertype/subtype relationships revealed when merging views. Resolved by splitting into a supertype relation and separate subtype relations." },
+    { q: "What is a Field?", a: "The smallest unit of named application data recognized by system software. Attributes from relations are represented as fields." },
+    { q: "What is a Data Type?", a: "A coding scheme recognized by system software for representing organizational data." },
+    { q: "What are the four objectives when choosing a data type?", a: "1. Minimize storage space\n2. Represent all possible values of the field\n3. Improve data integrity\n4. Support all desired data manipulations" },
+    { q: "What is a Calculated (Derived) Field?", a: "A field whose value can be derived from other database fields. Its value is either stored or computed when requested." },
+    { q: "What is a Default Value?", a: "A value a field will assume unless an explicit value is entered for that field." },
+    { q: "What is Range Control?", a: "A constraint that limits the range of values that can be entered into a field (applies to both numeric and alphanumeric data)." },
+    { q: "What is a Null Value?", a: "A special field value, distinct from zero or blank, that indicates the value for a field is missing or unknown." },
+    { q: "What is a Physical Table?", a: "A named set of rows and columns that specifies the fields in each row of a table." },
+    { q: "What is Denormalization?", a: "The process of splitting or combining normalized relations into physical tables based on affinity of use, to optimize certain data processing activities." },
+    { q: "What are the three common situations where denormalization may be used?", a: "1. Two entities with a 1:1 relationship\n2. A M:N relationship (associative entity) with non-key attributes\n3. Reference data" },
+    { q: "What is Partitioning?", a: "Splitting a table into different physical files, possibly stored on different disks or computers, to help speed up system performance." },
+    { q: "What are the three types of table partitioning?", a: "1. Range partitioning — partitions defined by non-overlapping value ranges\n2. Hash partitioning — rows assigned to partitions by an algorithm\n3. Composite partitioning — combines range and hash partitioning" },
+    { q: "What is a File Organization?", a: "A technique for physically arranging the records of a file." },
+    { q: "What are the three common file organizations?", a: "1. Sequential — rows stored in order by primary key\n2. Indexed — rows stored sequentially or non-sequentially; an index allows quick access\n3. Hashed — rows stored non-sequentially; address determined by an algorithm" },
+    { q: "What is Indexed File Organization?", a: "A file organization where rows are stored sequentially or non-sequentially and an index is created to allow software to locate individual rows." },
+    { q: "What is an Index (in file organization)?", a: "A table used to determine the location of rows in a file that satisfy some condition." },
+    { q: "What are Secondary Keys?", a: "One or a combination of fields for which more than one row may have the same combination of values." },
+    { q: "What are the advantages and disadvantages of Indexed File Organization?", a: "Advantage: allows both random and sequential processing.\nDisadvantages: extra space to store indexes; extra time to access and maintain indexes." },
+    { q: "What are the guidelines for choosing indexes?", a: "• Specify a unique index for the primary key of each table\n• Specify an index for foreign keys\n• Specify an index for non-key fields used in qualification, sorting, or grouping commands" },
+    { q: "What techniques are used for file restoration?", a: "• Periodically making a backup copy of a file\n• Storing each change in a transaction log or audit trail\n• Storing a copy of each row before or after it is changed" },
+    { q: "What techniques are used to build data security into a file?", a: "• Encrypting (coding) the data\n• Requiring usernames and passwords\n• Prohibiting direct data manipulation by forcing users to work with a copy" },
+  ],
+  "Chapter 8": [
+    { q: "What is an Entity?", a: "A person, place, object, event or concept in the user environment about which data is to be maintained." },
+    { q: "What is an Entity Type?", a: "A collection of entities that share common properties or characteristics." },
+    { q: "What is an Entity Instance?", a: "A single occurrence of an entity type." },
+    { q: "What are the rules for naming an entity type?", a: "An entity type name should be:\n• A singular noun\n• Descriptive and specific to the organization\n• Concise" },
+    { q: "How should an event entity type be named?", a: "It should be named for the result of the event, not the activity or process of the event." },
+    { q: "What is an Attribute?", a: "A named property or characteristic of an entity that is of interest to the organization." },
+    { q: "How are attributes named and shown in an E-R diagram?", a: "Named using a convention (e.g., Vehicle_ID) and placed inside the rectangle for the associated entity." },
+    { q: "What is a Candidate Key?", a: "An attribute (or combination of attributes) that uniquely identifies each instance of an entity type." },
+    { q: "What is an Identifier?", a: "A candidate key that has been selected as the unique, identifying characteristic for an entity type." },
+    { q: "What is a Multivalued Attribute?", a: "An attribute that may take on more than one value for each entity instance." },
+    { q: "What is a Repeating Group?", a: "A set of two or more multivalued attributes that are logically related." },
+    { q: "What is a Required Attribute?", a: "An attribute that must have a value for every entity instance." },
+    { q: "What is an Optional Attribute?", a: "An attribute that may not have a value for every entity instance." },
+    { q: "What is a Composite Attribute?", a: "An attribute that has meaningful component parts." },
+    { q: "What is a Derived Attribute?", a: "An attribute whose value can be computed from related attribute values." },
+    { q: "What is a Relationship?", a: "An association between the instances of one or more entity types that is of interest to the organization." },
+    { q: "What is Degree (in a relationship)?", a: "The number of entity types that participate in a relationship." },
+    { q: "What is a Unary Relationship?", a: "A relationship between the instances of one entity type. Also called a recursive relationship." },
+    { q: "What is a Binary Relationship?", a: "A relationship between instances of two entity types. The most common type of relationship encountered in data modeling." },
+    { q: "What is a Ternary Relationship?", a: "A simultaneous relationship among instances of three entity types." },
+    { q: "What is Cardinality?", a: "The number of instances of entity B that can (or must) be associated with each instance of entity A." },
+    { q: "What is Minimum Cardinality?", a: "The minimum number of instances of entity B that may be associated with each instance of entity A." },
+    { q: "What is Maximum Cardinality?", a: "The maximum number of instances of entity B that may be associated with each instance of entity A." },
+    { q: "What is an Associative Entity?", a: "An entity type that associates the instances of one or more entity types and contains attributes that are peculiar to the relationship between those entity instances. Sometimes called a gerund." },
+    { q: "How does a data modeler handle an Associative Entity?", a: "The data modeler chooses to model the relationship as an entity type." },
+    { q: "What is a Subtype?", a: "A subgrouping of the entities in an entity type that is meaningful to the organization and shares common attributes or relationships distinct from other subgroupings." },
+    { q: "What is a Supertype?", a: "A generic entity type that has a relationship with one or more subtypes." },
+    { q: "What is the Disjoint Rule in supertype/subtype relationships?", a: "If an entity instance of the supertype is a member of one subtype, it cannot simultaneously be a member of any other subtype." },
+    { q: "What is the Overlap Rule in supertype/subtype relationships?", a: "An entity instance can simultaneously be a member of two (or more) subtypes." },
+    { q: "What are Business Rules?", a: "Specifications that preserve the integrity of the logical data model. They are captured during requirements determination and stored in a CASE repository as they are documented." },
+    { q: "What are the four basic types of business rules?", a: "1. Entity integrity — unique, non-null identifiers\n2. Referential integrity constraints — rules governing relationships between entity types\n3. Domains — constraints on valid values for attributes\n4. Triggering operations — other business rules that protect the validity of attribute values" },
+    { q: "What is a Domain?", a: "The set of all data types and values that an attribute can assume. Advantages:\n• Verify that values for an attribute are valid\n• Ensure data manipulation operations are logical\n• Help conserve effort in describing attribute characteristics" },
+    { q: "What is a Trigger?", a: "An assertion or rule that governs the validity of data manipulation operations such as insert, update, and delete." },
+    { q: "What are the components of a Triggering Operation?", a: "• User rule — statement of the business rule to be enforced\n• Event — data manipulation operation that initiates the trigger\n• Entity Name — name of the entity being accessed or modified\n• Condition — condition that causes the trigger to fire\n• Action — action taken when the trigger fires" },
+  ]
+};
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+let currentDeck = Object.keys(decks)[0];
+let cards = [];
+let index = 0;
+let flipped = false;
+let knew = 0;
+let missed = 0;
+
+// ─── RENDER ──────────────────────────────────────────────────────────────────
+function buildDeckSelector() {
+  const sel = document.getElementById('deckSelector');
+  sel.innerHTML = '';
+  Object.keys(decks).forEach(name => {
+    const btn = document.createElement('button');
+    btn.className = 'deck-btn' + (name === currentDeck ? ' active' : '');
+    btn.textContent = name + ' (' + decks[name].length + ')';
+    btn.onclick = () => { currentDeck = name; reset(); };
+    sel.appendChild(btn);
+  });
+  if (Object.keys(decks).length <= 1) sel.style.display = 'none';
+}
+
+function reset() {
+  cards = shuffle([...decks[currentDeck]]);
+  index = 0; flipped = false; knew = 0; missed = 0;
+  buildDeckSelector();
+  render();
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function render() {
+  const content = document.getElementById('appContent');
+  const progress = document.getElementById('progress');
+
+  if (cards.length === 0) {
+    progress.textContent = '';
+    content.innerHTML = '<div class="empty">No cards yet.<br>Cards will appear here once added.</div>';
+    return;
+  }
+
+  if (index >= cards.length) {
+    progress.textContent = '';
+    const total = knew + missed;
+    const pct = total > 0 ? Math.round((knew / total) * 100) : 0;
+    content.innerHTML = `
+      <div class="empty" style="font-size:1.1rem;">
+        <div style="font-size:2.5rem;margin-bottom:12px;">🎉</div>
+        <strong style="color:#e2e8f0;">Done! ${pct}% correct</strong><br><br>
+        <span style="color:#22c55e;">Knew: ${knew}</span> &nbsp;·&nbsp;
+        <span style="color:#ef4444;">Missed: ${missed}</span>
+        <br><br>
+        <button onclick="reset()" style="margin-top:8px;">Restart</button>
+      </div>`;
+    return;
+  }
+
+  progress.textContent = `Card ${index + 1} of ${cards.length}`;
+  const card = cards[index];
+
+  content.innerHTML = `
+    <div class="scene" onclick="flipCard()">
+      <div class="card" id="card">
+        <div class="card-face card-front">
+          <div class="card-label">Question</div>
+          <div class="card-text">${escape(card.q)}</div>
+          <div class="hint">Click to reveal answer</div>
+        </div>
+        <div class="card-face card-back">
+          <div class="card-label">Answer</div>
+          <div class="card-text">${escape(card.a)}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="result-controls" id="resultControls">
+      <button class="btn-missed" onclick="markMissed()">✗ Missed</button>
+      <button class="btn-knew"   onclick="markKnew()">✓ Knew it</button>
+    </div>
+
+    <div class="controls">
+      <button onclick="prev()" ${index === 0 ? 'disabled' : ''}>← Prev</button>
+      <button class="btn-flip" onclick="flipCard()">Flip</button>
+      <button onclick="next()">Skip →</button>
+    </div>
+
+    <div class="stats">
+      <span class="stat-knew">✓ Knew: ${knew}</span>
+      <span class="stat-missed">✗ Missed: ${missed}</span>
+    </div>`;
+
+  flipped = false;
+}
+
+function escape(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function flipCard() {
+  const card = document.getElementById('card');
+  if (!card) return;
+  flipped = !flipped;
+  card.classList.toggle('flipped', flipped);
+  const rc = document.getElementById('resultControls');
+  if (rc) rc.classList.toggle('visible', flipped);
+}
+
+function markKnew()   { knew++;   next(); }
+function markMissed() { missed++; next(); }
+
+function next() { index++; flipped = false; render(); }
+function prev() { if (index > 0) { index--; flipped = false; render(); } }
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+reset();
+</script>
+</body>
+</html>
