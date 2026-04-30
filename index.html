@@ -216,6 +216,32 @@
 <script>
 // ─── DATA ────────────────────────────────────────────────────────────────────
 const decks = {
+  "Chapter 14": [
+    { q: "What is System Maintenance?", a: "Changes made to a system to fix or enhance its functionality. It is the longest phase in the SDLC, consuming 60–80% of an organization's IS budget." },
+    { q: "What are the four major activities in the maintenance process?", a: "1. Obtaining maintenance requests\n2. Transforming requests into changes\n3. Designing changes\n4. Implementing changes" },
+    { q: "What is Corrective Maintenance?", a: "Changes made to a system to repair flaws in its design, coding, or implementation. Fixing bugs." },
+    { q: "What is Adaptive Maintenance?", a: "Changes made to a system to evolve its functionality to meet changing business needs or technologies." },
+    { q: "What is Perfective Maintenance?", a: "Changes made to a system to add new features or to improve performance." },
+    { q: "What is Preventive Maintenance?", a: "Changes made to a system to avoid possible future problems. Proactive rather than reactive." },
+    { q: "What is Maintainability?", a: "The ease with which software can be understood, corrected, adapted, and enhanced." },
+    { q: "What factors influence the cost of maintenance?", a: "• Latent defects — unknown errors discovered after installation\n• Number of system customers — more users means more (and conflicting) requests\n• Quality of documentation — poor docs make maintenance harder\n• Maintenance personnel quality — high-quality programmers are needed\n• Tools — automated documentation and code tools help\n• Program structure — well-structured code is easier to maintain" },
+    { q: "What are the three organizational structures for maintenance personnel?", a: "1. Separate — different people for development and maintenance\n2. Combined — developers also maintain the systems they build\n3. Functional — maintenance staff are embedded within business units (marketing, accounting, etc.)" },
+    { q: "What are the advantages and disadvantages of the Separate maintenance structure?", a: "Advantage: improved system and documentation quality.\nDisadvantage: ignorance of critical undocumented system knowledge." },
+    { q: "What are the advantages and disadvantages of the Combined maintenance structure?", a: "Advantage: maintenance group knows everything about the system.\nDisadvantage: less emphasis on good documentation." },
+    { q: "What are the advantages and disadvantages of the Functional maintenance structure?", a: "Advantage: personnel have a vested interest in the system.\nDisadvantage: limited job mobility and limited human/technical resources." },
+    { q: "What three factors must be measured to assess maintenance effectiveness?", a: "1. Number of failures\n2. Time between each failure\n3. Type of failure" },
+    { q: "What is Mean Time Between Failures (MTBF)?", a: "A measurement of error occurrences tracked over time to indicate the quality of a system. A rising MTBF means the system is becoming more stable." },
+    { q: "How are maintenance requests controlled and prioritized?", a: "Requests are prioritized based on type and urgency, and evaluated through a feasibility analysis before being approved and scheduled for implementation." },
+    { q: "What is Configuration Management?", a: "The process of ensuring that only authorized changes are made to the system." },
+    { q: "What are Baseline Modules?", a: "Software modules that have been tested, documented, and approved to be included in the most recently created version of a system." },
+    { q: "What is a System Librarian?", a: "A person responsible for controlling the checking out and checking in of baseline modules when a system is being developed or maintained." },
+    { q: "What are Build Routines?", a: "Guidelines that list the instructions to construct an executable system from the baseline source code." },
+    { q: "What are the two configuration management tools?", a: "1. Revision control — each module is 'frozen' to a specific version or marked as 'floating' (changeable)\n2. Source code control — a programmer checks out, locks, and modifies a specific module" },
+    { q: "What is the difference between traditional maintenance and design recovery tool-based maintenance?", a: "Traditional: focuses on coding and testing first, documentation done after (often neglected).\nDesign recovery: changes made to design documents first, then code is regenerated automatically and documentation is updated during maintenance." },
+    { q: "What is Reverse Engineering?", a: "Automated tools that read program source code and create graphical/textual representations of design-level information such as control structures, data structures, logical flow, and data flow." },
+    { q: "What is Reengineering?", a: "Automated tools that read program source code, analyze its data and logic, and then automatically (or interactively) alter an existing system to improve its quality or performance." },
+    { q: "What are the special considerations for Web Site Maintenance?", a: "• Available 24×7×365 — continuous availability makes maintenance challenging\n• Check for broken links\n• HTML validation before publishing\n• Reregistration with search engines when content significantly changes\n• Use date/time stamps to indicate when changes were made\n• Post indications of future changes to maintain user consistency" },
+  ],
   "Chapter 13": [
     { q: "What is the purpose of System Implementation?", a: "• Convert final physical system specifications into working and reliable software\n• Document the work that has been done\n• Provide help for current and future users" },
     { q: "What are the six major activities of System Implementation?", a: "1. Coding\n2. Testing\n3. Installation\n4. Documentation\n5. Training\n6. Support" },
